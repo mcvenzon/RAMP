@@ -21,7 +21,8 @@ Checkboxes mark only work visible in the current repository; they do not imply a
 - [x] Allow super administrators to create facilities.
 - [x] Allow super administrators to invite managers and assign existing managers to facilities.
 - [x] Allow managers to view and invite collectors within their facility; allow super administrators to manage collectors across facilities.
-- [ ] Add automated coverage for role boundaries, invitations, facility assignment, and failure cleanup.
+- [x] Add initial backend tests for manager authorization, manager invitation, facility assignment, and profile-creation failure cleanup.
+- [ ] Extend tests to cover super-admin/collector route boundaries, collector invitations, and remaining invitation failure paths.
 
 ## Inventory
 
@@ -35,10 +36,12 @@ Checkboxes mark only work visible in the current repository; they do not imply a
 
 ## Marketplace and analytics
 
-- [x] Implement active listing retrieval, filters, and search.
-- [ ] Fix and complete listing creation and bid submission; enforce role access and validate state transitions.
+- [x] Retrieve active listings through the API and provide client-side filtering, search, and sorting.
+- [x] Enforce role checks and input validation on listing creation and buyer bid API routes; connect buyer bid submission in the UI.
+- [ ] Add manager listing-creation UI, marketplace API tests, and the remaining bid/listing state transitions.
 - [ ] Deliver seller notifications and transaction lifecycle behavior.
-- [ ] Replace sample dashboard and marketplace values with persisted data.
+- [x] Replace marketplace sample lots and metrics with persisted active listings.
+- [ ] Replace dashboard and analytics sample metrics with persisted data.
 - [ ] Connect prediction requests to market history and implement model evaluation.
 
 ## Release readiness
