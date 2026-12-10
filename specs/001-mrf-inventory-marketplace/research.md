@@ -1,67 +1,37 @@
-# Research Report: MRF Inventory & Marketplace
+# Research Notes: RAMP
 
 **Feature**: `001-mrf-inventory-marketplace`
-**Status**: In Progress
-**Created**: 2026-07-09
+**Status**: Decisions recorded from the current codebase
+**Updated**: 2026-12-10
 
-## Research Objectives
+## Authentication and roles
 
-The goal of this research is to resolve technical uncertainties identified in the Implementation Plan to provide a solid foundation for the Design and Implementation phases.
+**Current decision**: Supabase Auth provides sign-in and invitations. Application roles and facility assignment are stored in `profiles`; the frontend reads the profile role to select a workspace, while protected Express routes verify the access token and look up the profile role. Manager and super-admin route guards are implemented in `backend/src/middleware/requireManager.js`.
 
-### 1. Authentication Strategy
-**Topic**: Supabase Auth vs. Custom JWT Implementation for MRF user roles (Collector, Manager, Buyer).
+**Current limitation**: The new role-scoped RLS policies constrain direct authenticated Supabase reads, but the Express service-role client bypasses RLS. Route-level checks therefore remain essential for API access. Material reads and listing retrieval are still public API routes, and direct authenticated write policies are not defined.
 
-**Research Status**: [PENDING]
+## Database and synchronization
 
-**Potential Questions**:
-- How does Supabase Auth handle role-based access control (RBAC)?
-- How easy is it to sync Supabase user metadata with the `User` entity in the database?
-- What is the complexity of implementing custom roles in a standard PERN stack using Supabase?
+**Current decision**: Supabase PostgreSQL is the shared store, with SQL migrations in `supabase/migrations/`. A database trigger updates `materials.current_stock_weight` when an inventory log is inserted.
 
----
+**Current limitation**: No frontend Supabase Realtime subscriptions or offline queue are implemented. While the quickstart lists tables that may be enabled for Realtime, enabling replication does not itself connect the UI. Material stock is global per material rather than facility-scoped.
 
-### 2. Real-time Synchronization
-**Topic**: Supabase Realtime vs. Socket.io for updating inventory and marketplace bids.
+## ML integration
 
-**Research Status**: [PENDING]
+**Current decision**: Keep the Python/FastAPI service separately deployable from the Express API.
 
-**Potential Questions**:
-- Does Supabase Realtime support all the required triggers for inventory changes and bidding?
-- What is the cost/complexity trade-off between using Supabase Realtime and setting up a dedicated Socket.io server?
-- How does Supabase Realtime perform on mobile devices with intermittent connectivity?
+**Current limitation**: `/predict/{material_id}` returns static mock values and does not load historical rows from `market_trends` or run a trained model. The frontend analytics charts use illustrative values. No accuracy evaluation is currently possible from the implementation.
 
----
+## Deployment and local setup
 
-### 3. Machine Learning (ML) Model Integration
-**Topic**: Deployment of predictive models for material price/demand trends.
+**Current decision**: The repository contains separate frontend, backend, ML service, and Supabase migration directories, with Dockerfiles and a root `docker-compose.yml` for local/container workflows. Frontend API and Supabase URLs are configured with `VITE_API_URL`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_PUBLISHABLE_KEY`; backend Supabase access uses `SUPABASE_URL` and `SUPABASE_SECRET_KEY`.
 
-**Research Status**: [PENDING]
+**Current limitation**: No CI/CD workflow or hosted-provider configuration is present in the repository. Supabase Auth email delivery and redirect URLs must be configured for manager and collector invitations.
 
-**Potential Questions**:
-- What is the best way to invoke a Python-based ML model from a Node.js/Express backend?
-- Can Supabase Edge Functions (Deno) be used for lightweight ML inference?
-- Should we use a dedicated microservice for ML to ensure scalability and separation of concerns?
+## Deferred decisions
 
----
-
-### 4. Deployment Architecture
-**Topic**: Hosting strategy for React frontend, Express backend, and Supabase.
-
-**Research Status**: [PENDING]
-
-**Potential Questions**:
-- What is the best way to connect a hosted Express backend to Supabase (Vercel/Railway/Render)?
-- How do we manage environment variables across different hosting environments?
-- What is the recommended CI/CD pipeline for this stack?
-
-## Decision Log
-
-*To be filled during the consolidation phase.*
-
-| Decision | Rationale | Alternatives Considered | Status |
-|----------|-----------|-----------------------|--------|
-| | | | |
-
-## Summary of Findings
-
-*To be filled once research is complete.*
+- Marketplace listing lifecycle, authorization, and notification delivery.
+- Facility-scoped inventory balance model and migration path.
+- Realtime versus refresh/polling for live inventory and bids.
+- Historical data source, prediction model, retraining, and evaluation methodology.
+- Hosting provider and production deployment architecture.

@@ -8,7 +8,8 @@ interface Material { id: string; name: string; unit?: string; }
 interface LogMaterialFormProps { onSuccess?: () => void; collectorOnly?: boolean; }
 
 export default function LogMaterialForm({ onSuccess, collectorOnly = false }: LogMaterialFormProps) {
-  const { user } = useAuth();
+  const { user, role, session } = useAuth();
+  const hasAssignedFacility = role === 'MANAGER' || role === 'COLLECTOR';
   const metadataFacility = String(user?.app_metadata?.facility_id ?? user?.user_metadata?.facility_id ?? '');
   const [materials, setMaterials] = useState<Material[]>([]);
   const [loadingMaterials, setLoadingMaterials] = useState(true);
@@ -24,9 +25,10 @@ export default function LogMaterialForm({ onSuccess, collectorOnly = false }: Lo
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault(); setError(''); setSuccess(false);
-    if (!materialId || !facilityId.trim() || Number(amount) <= 0) { setError('Choose a material and enter a positive amount and facility ID.'); return; }
+    if (!session?.access_token) { setError('Your session expired. Sign in again and retry.'); return; }
+    if (!materialId || (!hasAssignedFacility && !facilityId.trim()) || Number(amount) <= 0) { setError('Choose a material and enter a positive amount and facility ID.'); return; }
     setSending(true);
-    try { await api.post('/inventory/log-material', { material_id: materialId, change_amount: Number(amount), transaction_type: collectorOnly ? 'INCOMING' : transactionType, facility_id: facilityId.trim() }); setSuccess(true); setAmount(''); setTransactionType('INCOMING'); }
+    try { await api.post('/inventory/log-material', { material_id: materialId, change_amount: Number(amount), transaction_type: collectorOnly ? 'INCOMING' : transactionType, ...(!hasAssignedFacility ? { facility_id: facilityId.trim() } : {}) }, { headers: { Authorization: `Bearer ${session.access_token}` } }); setSuccess(true); setAmount(''); setTransactionType('INCOMING'); }
     catch (cause: any) { setError(cause.response?.data?.error ?? 'This intake could not be saved. Please check your details and try again.'); }
     finally { setSending(false); }
   };
@@ -41,7 +43,7 @@ export default function LogMaterialForm({ onSuccess, collectorOnly = false }: Lo
       <form onSubmit={handleSubmit} className="intake-form">
       <div className="form-grid"><label className="form-field"><span>Material type <b>*</b></span><select required value={materialId} onChange={(event) => setMaterialId(event.target.value)} disabled={loadingMaterials || materials.length === 0}><option value="">{loadingMaterials ? 'Loading materials…' : 'Select a material'}</option>{materials.map((material) => <option key={material.id} value={material.id}>{material.name}</option>)}</select><small>Choose a material from your catalog.</small></label>{!collectorOnly && <label className="form-field"><span>Movement type <b>*</b></span><select required value={transactionType} onChange={(event) => setTransactionType(event.target.value)}><option value="INCOMING">Incoming · adds to stock</option><option value="OUTGOING">Outgoing · removes from stock</option><option value="ADJUSTMENT">Adjustment · corrects stock</option></select><small>How this batch changes your balance.</small></label>}</div>
         <label className="form-field amount-field"><span>Weight received <b>*</b></span><div className="input-with-unit"><input required min="0.01" step="0.01" type="number" placeholder="0.00" value={amount} onChange={(event) => setAmount(event.target.value)} /><span>{materials.find((material) => material.id === materialId)?.unit ?? 'kg'}</span></div><small>Enter the net weight for this material movement.</small></label>
-        <label className="form-field"><span>Facility ID <b>*</b></span><div className="input-with-icon"><MapPin size={17} /><input required placeholder="Assigned by your administrator" value={facilityId} onChange={(event) => setFacilityId(event.target.value)} /></div><small>{metadataFacility ? 'Facility is prefilled from your account assignment.' : 'Ask your administrator for the facility ID assigned to your account.'}</small></label>
+        {!hasAssignedFacility && <label className="form-field"><span>Facility ID <b>*</b></span><div className="input-with-icon"><MapPin size={17} /><input required placeholder="Assigned by your administrator" value={facilityId} onChange={(event) => setFacilityId(event.target.value)} /></div><small>{metadataFacility ? 'Facility is prefilled from your account assignment.' : 'Ask your administrator for the facility ID assigned to your account.'}</small></label>}
         <div className="form-footer"><span><ShieldCheck size={15} /> Your entry is stored in the facility inventory log.</span><button className="button button-primary" type="submit" disabled={sending || loadingMaterials || materials.length === 0}>{sending ? 'Saving entry…' : 'Submit intake'}{!sending && <ArrowRight size={16} />}</button></div>
       </form>
     </article><article className="quality-card"><div className="quality-icon"><Recycle size={19} /></div><div><span className="eyebrow">MATERIAL QUALITY</span><h2>Good data keeps materials moving.</h2><p>Weigh each material stream separately and record adjustments as soon as they’re confirmed. Accurate logs help your team track stock and share reliable lot details with buyers.</p></div><span className="quality-art" aria-hidden="true"><Recycle size={92} /></span></article></div>

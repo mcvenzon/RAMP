@@ -18,6 +18,17 @@ export const getAllMaterials = async () => {
   return data;
 };
 
+export const createMaterial = async (material) => {
+  const { data, error } = await supabase
+    .from('materials')
+    .insert([material])
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
+};
+
 export const getMaterialBalance = async (materialId) => {
   const { data, error } = await supabase
     .from('materials')
@@ -30,23 +41,23 @@ export const getMaterialBalance = async (materialId) => {
 };
 
 export const createMarketplaceListing = async (listingData) => {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('marketplace_listings')
     .insert([listingData])
     .select()
     .single();
 
   if (error) throw error;
-  return { success: true, listing: data };
+  return data;
 };
 
 export const placeBid = async (bidData) => {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('bids')
     .insert([bidData])
     .select()
     .single();
 
   if (error) throw error;
-  return { success: true, bid: data };
+  return data;
 };

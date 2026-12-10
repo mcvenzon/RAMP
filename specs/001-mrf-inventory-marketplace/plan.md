@@ -1,89 +1,43 @@
-# Implementation Plan: MRF Inventory & Marketplace
+# Implementation Plan: RAMP Inventory and Marketplace
 
-**Branch**: `001-mrf-inventory-marketplace` | **Date**: 2026-07-09 | **Spec**: `specs/001-mrf-inventory-marketplace/spec.md`
-
-**Input**: Feature specification from `specs/001-mrf-inventory-marketplace/spec.md`
+**Branch**: `001-mrf-inventory-marketplace` | **Updated**: 2026-12-10 | **Spec**: `specs/001-mrf-inventory-marketplace/spec.md`
 
 ## Summary
 
-Build a web application for a Material Recovery Facility (MRF) to manage inventory, include a marketplace for selling recyclables, provide mobile support for garbage collectors, and utilize machine learning for predictive market analytics. The system uses a PERN stack with Supabase for authentication, real-time database capabilities, and a Python/FastAPI microservice for ML tasks.
+RAMP is a React/TypeScript web application with an Express API, Supabase Auth/PostgreSQL, and a separate FastAPI service. Current implemented flows include role-specific workspaces, facility administration, manager assignment/invitation, collector invitations, materials inventory reads and material creation, and role-checked inventory and marketplace writes. The marketplace retrieves active listings and accepts buyer bids, but seller notifications and transaction lifecycle are incomplete; analytics still use illustrative values and the ML endpoint returns fixed mock predictions. The feature remains in progress.
 
 ## Technical Context
 
-**Language/Version**: Node.js (v18+), Python 3.10+
+- **Language/runtime**: React 18 and TypeScript; Node.js ES modules; Python/FastAPI (see `ml-service/requirements.txt`).
+- **Main dependencies**: Express, Supabase JS, Vite, Tailwind CSS, FastAPI.
+- **Storage**: Supabase PostgreSQL.
+- **Checks declared**: Backend package declares Jest. Frontend exposes TypeScript/Vite build and lint scripts. No Vitest or pytest setup is present in project manifests.
+- **Target**: Responsive web application.
+- **Performance targets**: Mobile sync under 2 seconds; marketplace search under 500 ms. These are not yet measured.
+- **Security constraint**: Keep Supabase secret credentials server-side. Direct authenticated database reads use role/facility-scoped RLS policies; route-level checks remain necessary because the backend service-role client bypasses RLS. Material reads and listing retrieval remain public API routes.
+- **Scale**: Multiple facilities can be administered, but stock totals are currently stored globally per material. Facility-level inventory isolation and marketplace scale remain unresolved.
 
-**Primary Dependencies**: Express, React, Supabase (PostgreSQL, Auth, Realtime), FastAPI, Tailwind CSS
+## Architecture and Structure
 
-**Storage**: Supabase (PostgreSQL)
-
-**Testing**: Jest (Backend), Vitest (Frontend), Pytest (ML Service)
-
-**Target Platform**: Web (Mobile-first design)
-
-**Project Type**: Full-stack Web Application
-
-**Performance Goals**: 
-- Mobile sync latency < 2s.
-- Marketplace search < 500ms.
-
-**Constraints**: 
-- WCAG 2.1 AA accessibility.
-- Real-time inventory updates via CDC.
-
-**Scale/Scope**: Support for multiple MRF facilities and high-volume marketplace transactions.
-
-## Constitution Check
-
-**Checklist for Compliance:**
-
-- [x] **KISS**: Simple decoupled architecture (Frontend/Backend/ML).
-- [x] **DRY**: Centralized data model and API contracts.
-- [x] **YAGNI**: Focused on core requirements (Inventory, Marketplace, Analytics).
-- [x] **SOLID**: Decoupled services (Express for business logic, FastAPI for ML).
-- [x] **UX Guardrail**: Mobile-first design system and high-contrast UI.
-- [x] **Performance Guardrail**: Specific latency requirements defined.
-
-## Project Structure
-
-### Documentation (this feature)
+The repository keeps independently runnable frontend, backend, and ML service directories, with SQL migrations in the root `supabase/migrations/` directory.
 
 ```text
-specs/001-mrf-inventory-marketplace/
-├── plan.md              # Implementation Plan
-├── research.md          # Phase 0 output
-├── data-model.md        # Phase 1 output
-├── quickstart.md        # Phase 1 output
-├── contracts/           # Phase 1 output
-└── tasks.md             # Phase 2 output
+backend/src/{api,middleware,services}/
+frontend/src/{components,contexts,services,views}/
+ml-service/{main.py,requirements.txt}
+supabase/migrations/
 ```
 
-### Source Code (repository root)
+## Implementation Status
 
-```text
-backend/
-├── src/
-│   ├── models/
-│   ├── services/
-│   └── api/
-└── tests/
+- **Implemented**: Supabase authentication, role workspaces (`SUPER_ADMIN`, `MANAGER`, `BUYER`, `COLLECTOR`), role-checked facility and manager administration, manager and collector invitations, collector listing, role/facility-scoped direct-read RLS policies, inventory material listing and creation, inventory balance lookup, role-checked and validated intake/listing/bid writes, and mock ML health/prediction endpoints.
+- **Partial or illustrative**: Offline and realtime intake behavior; dashboard metrics and analytics contain illustrative values. Marketplace retrieval and bid submission are connected, but notifications and transaction lifecycle are not implemented.
+- **Not implemented or not verified**: Offline sync, realtime subscriptions, complete marketplace workflows, data-backed analytics, model evaluation, performance targets, and WCAG conformance.
 
-frontend/
-├── src/
-│   ├── components/
-│   ├── pages/
-│   └── services/
-└── tests/
+Migration SQL under `supabase/migrations/` is the source of truth for the database shape. See `data-model.md` for the schema summary and known limitations.
 
-ml-service/
-├── main.py
-├── models/
-└── requirements.txt
-```
+## Guardrails
 
-**Structure Decision**: Decoupled Monorepo-style structure to support independent deployment of the ML microservice.
-
-## Complexity Tracking
-
-| Violation | Why Needed | Simpler Alternative Rejected Because |
-|-----------|------------|-------------------------------------|
-| Python Microservice | ML ecosystem compatibility | Express/Node.js lacks mature ML libraries |
+- The interface is intended to be mobile-first and meet WCAG 2.1 AA; conformance has not been audited.
+- Sync and search targets are documented requirements; they have not been measured.
+- Keep the frontend, Express API, Supabase database, and Python prediction service in their current repository boundaries.

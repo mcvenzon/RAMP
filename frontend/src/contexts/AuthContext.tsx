@@ -14,12 +14,12 @@ interface AuthContextType {
   signOut: () => Promise<void>;
 }
 
-export type UserRole = 'MANAGER' | 'BUYER' | 'COLLECTOR';
+export type UserRole = 'SUPER_ADMIN' | 'MANAGER' | 'BUYER' | 'COLLECTOR';
 
 function parseRole(value: unknown): UserRole | null {
   if (typeof value !== 'string') return null;
   const normalized = value.trim().toUpperCase();
-  return normalized === 'MANAGER' || normalized === 'BUYER' || normalized === 'COLLECTOR' ? normalized : null;
+  return normalized === 'SUPER_ADMIN' || normalized === 'MANAGER' || normalized === 'BUYER' || normalized === 'COLLECTOR' ? normalized : null;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);

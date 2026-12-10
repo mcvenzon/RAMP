@@ -4,7 +4,7 @@
 
 **Created**: 2026-07-09
 
-**Status**: Draft
+**Status**: In Progress
 
 **Input**: User description: "Build a web application to organize and track inventory of a local material recovery facility (MRF). Include a marketplace where we can sell the recyclable materials from the MRFs. Mobile support for easier inventory management for garbage collectors. Utilize Predictive Market Analytics utilizing machine learning to analyse historical data and real-time market trends"
 
@@ -53,6 +53,19 @@ As an MRF owner, I want to see predictions of material prices and demand for the
 1. **Given** six months of historical price data, **When** the analytics engine runs, **Then** it produces a price trend prediction for the next 30 days.
 2. **Given** a market trend shift (e.g., high demand for Paper), **When** the model updates, **Then** the dashboard reflects the increased predicted value.
 
+### User Story 4 - Facility and Account Administration (Priority: P1)
+
+As a platform super administrator, I want to create facilities, invite managers, assign existing managers to facilities, and invite collectors so that access is set up for each facility.
+
+**Independent Test**: A super administrator can create a facility, invite a manager, assign an existing manager to a facility, and invite a collector to a selected facility. A facility manager can invite collectors only to their own facility.
+
+**Acceptance Scenarios**:
+
+1. **Given** a super administrator account, **When** the administrator creates a facility, **Then** it appears in the facility list.
+2. **Given** a super administrator and an existing facility, **When** the administrator invites a manager or assigns an existing manager, **Then** the manager profile and Auth metadata identify that facility.
+3. **Given** an assigned facility manager, **When** the manager invites a collector, **Then** the collector receives the Collector role and the manager's facility assignment.
+4. **Given** a non-super-administrator, **When** they call a super-administrator endpoint, **Then** the API rejects the request.
+
 ---
 
 ## Requirements *(mandatory)*
@@ -64,6 +77,10 @@ As an MRF owner, I want to see predictions of material prices and demand for the
 - **FR-003**: System MUST provide a marketplace interface for MRFs to list available materials for sale.
 - **FR-004**: System MUST allow buyers to browse, search, and place bids/orders on listed materials.
 - **FR-005**: System MUST utilize machine learning to analyze historical inventory and market price data to provide future price/demand predictions.
+- **FR-006**: System MUST support the `SUPER_ADMIN` role for platform-level facility and manager administration.
+- **FR-007**: A super administrator MUST be able to create facilities, invite managers, assign existing manager accounts to facilities, and invite collectors to a facility.
+- **FR-008**: A facility manager MUST be able to invite collectors only to the manager's assigned facility.
+- **FR-009**: System MUST reject facility-administration actions by users without the `SUPER_ADMIN` role.
 
 ### UX & Accessibility Requirements
 
@@ -87,7 +104,7 @@ As an MRF owner, I want to see predictions of material prices and demand for the
 - **Material**: Represents the type of recyclable (e.g., Aluminum, PET, Paper) and its current stock level.
 - **Transaction**: Represents a sale or movement of material between parties.
 - **MarketTrend**: Represents the historical and predicted price/demand data points.
-- **User (Collector/Manager/Buyer)**: Represents the different actor roles and their permissions.
+- **User (Super Admin/Manager/Collector/Buyer)**: Represents platform and facility roles and their permissions.
 
 ## Success Criteria *(mandatory)*
 
@@ -104,3 +121,7 @@ As an MRF owner, I want to see predictions of material prices and demand for the
 - **Assumption about data/environment**: Real-time market trends are available via external third-party APIs or simulated data streams.
 - **Assumption about data/environment**: Initial historical price/demand data for the first 6 months of operation will be provided via a CSV import tool or a simulated data seeding script.
 - **Assumption about scope boundaries**: The system handles the transaction *process* (bidding/listing) but does not handle the physical logistics of transport.
+
+## Current implementation status
+
+The current application has Supabase sign-in, role-based workspaces for `SUPER_ADMIN`, `MANAGER`, `BUYER`, and `COLLECTOR`, facility and manager administration, collector invitations, and a materials inventory view backed by the API. Inventory logging, listing creation, and bid submission routes enforce role access and validate their inputs. The marketplace retrieves active listings and supports buyer bid submission, but seller notifications and transaction lifecycle are not implemented. Dashboard market metrics and charts are illustrative, and the ML service returns fixed mock predictions. Offline intake queuing and live inventory/bid updates are not implemented. Performance targets and accessibility conformance have not been measured or audited. Treat those requirements as planned work rather than delivered behavior.

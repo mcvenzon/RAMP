@@ -1,34 +1,26 @@
-# Specification Quality Checklist: MRF Inventory & Marketplace
+# Specification and Implementation Status: RAMP
 
-**Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-07-09
-**Feature**: [specs/001-mrf-inventory-marketplace/spec.md](specs/001-mrf-inventory-marketplace/spec.md)
+**Purpose**: Track requirement clarity and distinguish specified behavior from delivered behavior.
+**Updated**: 2026-12-10
+**Feature**: [spec.md](../spec.md)
 
-## Content Quality
+## Specification quality
 
-- [x] No implementation details (languages, frameworks, APIs)
-- [x] Focused on user value and business needs
-- [x] Written for non-technical stakeholders
-- [x] All mandatory sections completed
+- [x] User roles and core scenarios are documented, including super-administrator facility/account setup.
+- [x] Requirements and success criteria are written down.
+- [ ] Validate proposed marketplace, offline, realtime, performance, and analytics requirements against product decisions before treating them as committed scope.
 
-## Requirement Completeness
+## Implementation evidence
 
-- [x] No [NEEDS CLARIFICATION] markers remain
-- [x] Requirements are testable and unambiguous
-- [x] Success criteria are measurable
-- [x] Success criteria are technology-agnostic (no implementation details)
-- [x] All acceptance scenarios are defined
-- [x] Edge cases are identified
-- [x] Scope is clearly bounded
-- [x] Dependencies and assumptions identified
-
-## Feature Readiness
-
-- [x] All functional requirements have clear acceptance criteria
-- [x] User scenarios cover primary flows
-- [x] Feature meets measurable outcomes defined in Success Criteria
-- [x] No implementation details leak into specification
+- [x] Supabase Auth/profile roles include `SUPER_ADMIN`, `MANAGER`, `BUYER`, and `COLLECTOR`.
+- [x] Super-admin facility creation, manager invitations/assignment, and manager/collector route guards are present in source.
+- [x] Inventory material listing/creation and a stock-update database trigger are present.
+- [x] Marketplace active listing retrieval and buyer bid submission are connected to the API.
+- [ ] Seller notifications and the bid/transaction lifecycle operate end to end.
+- [ ] Offline intake queue and realtime frontend updates are implemented.
+- [ ] Predictive charts use historical/project data rather than illustrative values and static mock predictions.
+- [ ] WCAG conformance and stated performance/success targets have evidence from audits or measurements.
 
 ## Notes
 
-- Items marked incomplete require spec updates before `/speckit.clarify` or `/speckit.plan`
+Unchecked implementation items are gaps, not claims that the requirement is unnecessary. See [tasks.md](../tasks.md) for the remaining work and [plan.md](../plan.md) for the current architecture and status.

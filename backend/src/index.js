@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import inventoryRoutes from './api/inventoryRoutes.js';
 import marketplaceRoutes from './api/marketplaceRoutes.js';
 import teamRoutes from './api/teamRoutes.js';
+import adminRoutes from './api/adminRoutes.js';
 
 dotenv.config();
 
@@ -17,6 +18,7 @@ app.use(express.json());
 app.use('/api/v1/inventory', inventoryRoutes);
 app.use('/api/v1/marketplace', marketplaceRoutes);
 app.use('/api/v1/team', teamRoutes);
+app.use('/api/v1/admin', adminRoutes);
 
 // Health check
 app.get('/health', (req, res) => {

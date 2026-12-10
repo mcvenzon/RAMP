@@ -1,115 +1,49 @@
-# Data Model: MRF Inventory & Marketplace
+# Data Model: RAMP
 
 **Feature**: `001-mrf-inventory-marketplace`
-**Status**: Draft
-**Created**: 2026-07-09
+**Status**: Current schema summary
+**Source of truth**: `supabase/migrations/20260709_initial_schema.sql`, `supabase/migrations/20261125_super_admin.sql`, and `supabase/migrations/20261210_role_scoped_read_policies.sql`
 
-## Overview
+## Implemented tables
 
-This document defines the logical data model for the MRF Inventory & Marketplace feature. It focuses on the relationships and attributes required to support inventory tracking, marketplace transactions, and predictive analytics.
+### `profiles`
 
-## Entities & Attributes
+Supabase Auth profile keyed by `auth.users.id`. Stores unique `email`, required `full_name`, `role`, optional `facility_id` referencing `facilities`, and `created_at`. Allowed roles are `COLLECTOR`, `MANAGER`, `BUYER`, and `SUPER_ADMIN` (the last was added by the second migration). The backend and frontend read this role for access and workspace selection.
 
-### 1. User
-*Managed via Supabase Auth, with additional application-specific metadata.*
+### `facilities`
 
-| Attribute | Type | Description | Constraints |
-|-----------|------|-------------|------------|
-| `id` | UUID | Primary Key (matches Supabase Auth UID) | PK, Unique |
-| `email` | String | User email address | Unique, Not Null |
-| `full_name` | String | User's full name | Not Null |
-| `role` | Enum | `COLLECTOR`, `MANAGER`, `BUYER` | Not Null |
-| `facility_id` | UUID | Reference to the MRF facility (if Collector/Manager) | FK (MRF.id) |
-| `created_at` | Timestamp | When the user was created | Default: Now() |
+Stores `id`, `name`, optional geographic `location`, `address`, `contact_phone`, and `created_at`. Super administrators can create facilities and assign manager accounts to them.
 
----
+### `materials`
 
-### 2. MRF (Facility)
+Stores `id`, `name`, `category`, `current_stock_weight` (decimal, default 0), `unit` (default `kg`), and `updated_at`. The stock total is currently attached to a material globally, not to a facility.
 
-| Attribute | Type | Description | Constraints |
-|-----------|------|-------------|------------|
-| `id` | UUID | Primary Key | PK, Unique |
-| `name` | String | Name of the facility | Not Null |
-| `location` | Geometry/Point | Geographic location of the facility | |
-| `address` | Text | Physical address | |
-| `contact_phone` | String | Contact number | |
-| `created_at` | Timestamp | When the facility was registered | Default: Now() |
+### `inventory_logs`
 
----
+Stores `id`, `material_id`, `facility_id`, `user_id`, `change_amount`, `transaction_type` (`INCOMING`, `OUTGOING`, `ADJUSTMENT`), `timestamp`, and `created_at`. An insert trigger adds incoming amounts, subtracts outgoing amounts, and sets the stock total to the adjustment amount.
 
-### 3. Material
+### `marketplace_listings`
 
-| Attribute | Type | Description | Constraints |
-|-----------|------|-------------|------------|
-| `id` | UUID | Primary Key | PK, Unique |
-| `name` | String | Name of material (e.g., Aluminum, PET) | Not Null |
-| `category` | String | Broad category (e.g., Metal, Plastic) | |
-| `current_stock_weight` | Decimal | Current available weight in facility | Not Null, >= 0 |
-| `unit` | String | Unit of measure (e.g., kg, ton) | Default: 'kg' |
-| `updated_at` | Timestamp | Last update timestamp | |
+Stores `id`, `seller_facility_id`, `material_id`, positive `quantity`, positive `asking_price`, `status` (`ACTIVE`, `PENDING`, `SOLD`, `EXPIRED`, default `ACTIVE`), and `created_at`.
 
----
+### `bids`
 
-### 4. Inventory Log (Transaction/Movement)
-*Records every change to material stock levels (Incoming from collectors or Outgoing for sales).*
+Stores `id`, `listing_id`, `buyer_id`, positive `bid_amount`, `status` (`ACTIVE`, `ACCEPTED`, `REJECTED`, default `ACTIVE`), and `created_at`.
 
-| Attribute | Type | Description | Constraints |
-|-----------|------|-------------|------------|
-| `id` | UUID | Primary Key | PK, Unique |
-| `material_id` | UUID | Reference to the material | FK (Material.id) |
-| `facility_id` | UUID | Facility where the change occurred | FK (MRF.id) |
-| `user_id` | UUID | User who performed the action | FK (User.id) |
-| `change_amount` | Decimal | The amount added or subtracted | Not Null |
-| `transaction_type` | Enum | `INCOMING`, `OUTGOING`, `ADJUSTMENT` | Not Null |
-| `timestamp` | Timestamp | When the event occurred | Not Null |
+### `market_trends`
 
----
+Stores `id`, `material_id`, `avg_price`, optional `demand_index` constrained to 0 through 1, and required `timestamp`. The current ML service does not read this table; it returns fixed mock predictions.
 
-### 5. Marketplace Listing
+## Relationships
 
-| Attribute | Type | Description | Constraints |
-|-----------|------|-------------|------------|
-| `id` | UUID | Primary Key | PK, Unique |
-| `seller_facility_id` | UUID | Facility selling the material | FK (MRF.id) |
-| `material_id` | UUID | The material being sold | FK (Material.id) |
-| `quantity` | Decimal | Quantity available for sale | Not Null, > 0 |
-| `asking_price` | Decimal | Price per unit | Not Null, > 0 |
-| `status` | Enum | `ACTIVE`, `PENDING`, `SOLD`, `EXPIRED` | Default: 'ACTIVE' |
-| `created_at` | Timestamp | When listing was created | Default: Now() |
+- A profile may belong to a facility; a facility can have multiple profiles, inventory logs, and listings.
+- A material can have many inventory logs, listings, and market trend rows.
+- A listing can have many bids; each bid belongs to a profile acting as buyer.
 
----
+## Current limitations
 
-### 6. Bid
-
-| Attribute | Type | Description | Constraints |
-|-----------|------|-------------|------------|
-| `id` | UUID | Primary Key | PK, Unique |
-| `listing_id` | UUID | The listing being bid on | FK (Listing.id) |
-| `buyer_id` | UUID | User making the bid | FK (User.id) |
-| `bid_amount` | Decimal | The price offered | Not Null, > 0 |
-| `status` | Enum | `ACTIVE`, `ACCEPTED`, `REJECTED` | Default: 'ACTIVE' |
-| `created_at` | Timestamp | When bid was placed | Default: Now() |
-
----
-
-### 7. Market Trend (For Analytics)
-
-| Attribute | Type | Description | Constraints |
-|-----------|------|-------------|------------|
-| `id` | UUID | Primary Key | PK, Unique |
-| `material_id` | UUID | The material being tracked | FK (Material.id) |
-| `avg_price` | Decimal | Average market price at this time | Not Null |
-| `demand_index` | Decimal | Scaled index of demand (0.0 - 1.0) | |
-| `timestamp` | Timestamp | Time period for this data point | Not Null |
-
-## Entity Relationship Diagram (Summary)
-
-- **User** (1) $\leftrightarrow$ (N) **Inventory Log**
-- **User** (1) $\leftrightarrow$ (N) **Bid**
-- **MRF** (1) $\leftrightarrow$ (N) **User** (Staff/Collectors)
-- **MRF** (1) $\leftrightarrow$ (N) **Inventory Log**
-- **MRF** (1) $\leftrightarrow$ (N) **Marketplace Listing**
-- **Material** (1) $\leftrightarrow$ (N) **Inventory Log**
-- **Material** (1) $\leftrightarrow$ (N) **Marketplace Listing**
-- **Material** (1) $\leftrightarrow$ (N) **Market Trend**
-- **Marketplace Listing** (1) $\leftrightarrow$ (N) **Bid**
+- Direct authenticated reads are scoped by role and facility in `20261210_role_scoped_read_policies.sql`. Profiles are self-readable except to super administrators; managers and collectors see their facility's inventory logs and listings; buyers see active listings and their material metadata; bids are limited to the buyer, the seller facility, or a super administrator. Market trends are super-admin-only. No direct authenticated write policies are defined.
+- The Express backend uses the Supabase service-role key and bypasses RLS, so its route-level authorization remains essential. The direct Supabase client cannot read `materials.current_stock_weight`, because it is still a global total rather than a facility-scoped balance.
+- Stock is not partitioned by facility, so the current `materials.current_stock_weight` cannot represent independent balances for multiple facilities.
+- The schema has no transaction settlement, notifications, offline queue, or prediction-history table.
+- `profiles` creation and role assignment are managed by account flows; the migrations shown do not create an automatic profile trigger.

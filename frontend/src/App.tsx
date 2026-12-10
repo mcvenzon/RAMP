@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
-  Activity, BadgeCheck, Bell, ChevronDown, HelpCircle, Command, LayoutDashboard, LogOut,
-  Menu, Package, Recycle, Search, ShoppingBag, Truck, Users, X,
+  Activity, BadgeCheck, Bell, Building2, ChevronDown, HelpCircle, Command, LayoutDashboard, LogOut,
+  Menu, Package, Recycle, Search, ShoppingBag, Truck, UserCog, Users, X,
 } from 'lucide-react';
 import { useAuth } from './contexts/AuthContext';
 import type { UserRole } from './contexts/AuthContext';
@@ -11,33 +11,38 @@ import MarketplaceDashboard from './views/MarketplaceDashboard';
 import LogMaterialForm from './views/LogMaterialView';
 import Overview from './views/Overview';
 import TeamManagement from './views/TeamManagement';
+import SuperAdminDashboard from './views/SuperAdminDashboard';
+import ManagerCreationView from './views/ManagerCreationView';
 
-export type AppView = 'overview' | 'inventory' | 'marketplace' | 'intake' | 'analytics' | 'team';
+export type AppView = 'overview' | 'inventory' | 'marketplace' | 'intake' | 'analytics' | 'team' | 'admin' | 'managers';
 type NavigationItem = { id: AppView; label: string; icon: typeof LayoutDashboard; group?: string };
 
+const managerNavigation: NavigationItem[] = [
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'inventory', label: 'Inventory', icon: Package },
+  { id: 'marketplace', label: 'Marketplace', icon: ShoppingBag },
+  { id: 'intake', label: 'Waste intake', icon: Recycle, group: 'Operations' },
+  { id: 'analytics', label: 'Analytics', icon: Activity },
+  { id: 'team', label: 'Collectors', icon: Users, group: 'Administration' },
+];
+
 const roleNavigation: Record<UserRole, NavigationItem[]> = {
-  MANAGER: [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'inventory', label: 'Inventory', icon: Package },
-    { id: 'marketplace', label: 'Marketplace', icon: ShoppingBag },
-    { id: 'intake', label: 'Waste intake', icon: Recycle, group: 'Operations' },
-    { id: 'analytics', label: 'Analytics', icon: Activity },
-    { id: 'team', label: 'Collectors', icon: Users, group: 'Administration' },
+  MANAGER: managerNavigation,
+  SUPER_ADMIN: [
+    ...managerNavigation.slice(0, -1),
+    { id: 'managers', label: 'Managers', icon: UserCog, group: 'Administration' },
+    managerNavigation[managerNavigation.length - 1],
+    { id: 'admin', label: 'Facilities', icon: Building2 },
   ],
   BUYER: [{ id: 'marketplace', label: 'Marketplace', icon: ShoppingBag }],
   COLLECTOR: [{ id: 'intake', label: 'Log intake', icon: Recycle }],
 };
 
 const roleTitles: Record<UserRole, string> = {
+  SUPER_ADMIN: 'Super administrator',
   MANAGER: 'Facility manager',
   BUYER: 'Materials buyer',
   COLLECTOR: 'Field collector',
-};
-
-const roleDescriptions: Record<UserRole, string> = {
-  MANAGER: 'Monitor facility operations, inventory, and sales.',
-  BUYER: 'Find verified materials and manage your purchasing activity.',
-  COLLECTOR: 'Record incoming materials from the field.',
 };
 
 function App() {
@@ -61,18 +66,20 @@ function App() {
   const pageTitle = navigation.find((item) => item.id === activeView)?.label ?? navigation[0].label;
   const email = user?.email ?? 'preview@ramp.local';
   const initials = email.slice(0, 1).toUpperCase();
-  const facilityName = String(user?.app_metadata?.facility_name ?? user?.user_metadata?.facility_name ?? 'San Mateo MRF');
+  const facilityName = role === 'SUPER_ADMIN' ? 'All facilities' : String(user?.app_metadata?.facility_name ?? user?.user_metadata?.facility_name ?? 'San Mateo MRF');
   const handleSignOut = async () => { if (previewMode) { setPreviewMode(false); return; } await signOut(); };
   const goTo = (nextView: AppView) => {
     if (navigation.some((item) => item.id === nextView)) setView(nextView);
   };
   const content = () => {
     switch (activeView) {
-      case 'inventory': return <InventoryDashboard onNavigate={goTo} />;
+      case 'inventory': return <InventoryDashboard onNavigate={goTo} canManageMaterials={role === 'MANAGER' || role === 'SUPER_ADMIN'} />;
       case 'marketplace': return <MarketplaceDashboard />;
       case 'intake': return <LogMaterialForm collectorOnly={role === 'COLLECTOR'} onSuccess={() => goTo(role === 'MANAGER' ? 'inventory' : 'intake')} />;
       case 'analytics': return <Overview analyticsOnly onNavigate={goTo} />;
       case 'team': return <TeamManagement />;
+      case 'admin': return <SuperAdminDashboard />;
+      case 'managers': return <ManagerCreationView />;
       default: return <Overview onNavigate={goTo} />;
     }
   };
@@ -81,10 +88,10 @@ function App() {
     <nav className={mobile ? 'mobile-nav-list' : 'sidebar-nav'} aria-label={`${roleTitles[role]} navigation`}>
       {navigation.map(({ id, label, icon: Icon, group }, index) => (
         <div key={id}>
-          {group && (!mobile || index > 0) && <p className="nav-group-label">{group}</p>}
+          {group && group !== navigation[index - 1]?.group && (!mobile || index > 0) && <p className="nav-group-label">{group}</p>}
           <button type="button" className={`nav-link ${activeView === id ? 'active' : ''}`} aria-label={label} aria-current={activeView === id ? 'page' : undefined} onClick={() => { goTo(id); setMobileMenuOpen(false); }}>
             <Icon size={18} strokeWidth={1.8} /><span>{label}</span>
-            {id === 'intake' && role === 'MANAGER' && <span className="nav-link-dot" aria-label="New" />}
+            {id === 'intake' && (role === 'MANAGER' || role === 'SUPER_ADMIN') && <span className="nav-link-dot" aria-label="New" />}
           </button>
         </div>
       ))}
@@ -103,7 +110,7 @@ function App() {
         {role === 'BUYER' && <div className="role-sidebar-card"><span className="role-card-icon"><ShoppingBag size={17} /></span><strong>Buyer workspace</strong><small>Verified materials from recovery facilities</small></div>}
         {renderNavigation()}
         <div className="sidebar-bottom">
-          {role === 'MANAGER' && <><div className="sidebar-help"><span className="help-icon"><HelpCircle size={17} /></span><span><strong>Need a hand?</strong><small>Visit the help center</small></span></div><button className="sidebar-cta" type="button" onClick={() => goTo('marketplace')}><ShoppingBag size={17} /> Explore marketplace</button></>}
+        {(role === 'MANAGER' || role === 'SUPER_ADMIN') && <><div className="sidebar-help"><span className="help-icon"><HelpCircle size={17} /></span><span><strong>Need a hand?</strong><small>Visit the help center</small></span></div><button className="sidebar-cta" type="button" onClick={() => goTo('marketplace')}><ShoppingBag size={17} /> Explore marketplace</button></>}
           {role === 'BUYER' && <div className="sidebar-help"><span className="help-icon"><BadgeCheck size={17} /></span><span><strong>Verified network</strong><small>Facility listings are reviewed</small></span></div>}
           {role === 'COLLECTOR' && <div className="sidebar-help"><span className="help-icon"><Truck size={17} /></span><span><strong>Field operations</strong><small>Intake entry syncs to your facility</small></span></div>}
           <div className="sidebar-user"><span className="user-avatar">{initials}</span><span className="user-copy"><strong>{email.split('@')[0] || 'RAMP User'}</strong><small>{previewMode ? 'Preview workspace' : roleTitles[role]}</small></span><button type="button" className="icon-button user-menu-button" onClick={() => void handleSignOut()} aria-label="Sign out"><LogOut size={17} /></button></div>
@@ -113,7 +120,7 @@ function App() {
       <div className="workspace">
         <header className="topbar">
           <button className="mobile-menu-button icon-button" type="button" onClick={() => setMobileMenuOpen(true)} aria-label="Open navigation"><Menu size={20} /></button>
-          <div className="breadcrumb"><span>{role === 'MANAGER' ? facilityName : roleTitles[role]}</span><span className="breadcrumb-divider">/</span><strong>{pageTitle}</strong></div>
+          <div className="breadcrumb"><span>{role === 'MANAGER' || role === 'SUPER_ADMIN' ? facilityName : roleTitles[role]}</span><span className="breadcrumb-divider">/</span><strong>{pageTitle}</strong></div>
           <div className="topbar-actions">
             <label className="global-search"><Search size={17} /><input aria-label="Search RAMP" placeholder={role === 'COLLECTOR' ? 'Search materials' : 'Search anything'} /><kbd><Command size={11} /> K</kbd></label>
             <button type="button" className="icon-button notification-button" aria-label="Notifications"><Bell size={18} /><span /></button>
@@ -123,7 +130,6 @@ function App() {
           </div>
         </header>
         <main className="page-content" id="main-content">
-          <div className="role-context"><span className="role-context-mark">{role === 'BUYER' ? <ShoppingBag size={17} /> : role === 'COLLECTOR' ? <Truck size={17} /> : <LayoutDashboard size={17} />}</span><div><strong>{roleTitles[role]} workspace</strong><span>{roleDescriptions[role]}</span></div><span className="role-context-tag">{role}</span></div>
           {content()}
         </main>
       </div>

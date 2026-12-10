@@ -1,47 +1,64 @@
-# Supabase Configuration Guide
+# Supabase and Local Configuration
 
-This file describes the manual steps required to set up the Supabase project for the MRF Inventory & Marketplace feature.
+This guide covers current Supabase setup for RAMP. Marketplace and analytics are not production-ready; see `plan.md` for implementation status.
 
-## 1. Project Setup
+## 1. Supabase project
 
-1.  **Create a New Project**: Go to the [Supabase Dashboard](https://supabase.com/dashboard) and create a new project.
-2.  **Note Credentials**: Copy your `Project URL` and `API Key` (service_role key is recommended for backend/migration scripts).
+Create a Supabase project and copy its project URL, publishable key, and secret key. The publishable key is for the frontend; keep the secret key private and use it only on the backend.
 
-## 2. Local Environment Configuration
+## 2. Environment files
 
-Create a `.env` file in the `backend/` directory with the following:
+Create `backend/.env`:
 
 ```env
 PORT=3001
-SUPABASE_URL=your_supabase_project_url
-SUPABASE_ANON_KEY=your_supabase_anon_key
-SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_SECRET_KEY=sb_secret_your_key
+FRONTEND_URL=http://localhost:5173
 ```
 
-## 3. Database Schema Migration
+Create `frontend/.env`:
 
-Run the following command to apply the initial schema to your Supabase project:
-
-```bash
-# Using Supabase CLI (if installed)
-supabase migration up --local
+```env
+VITE_API_URL=http://localhost:3001/api/v1
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key
 ```
 
-Alternatively, you can copy the contents of `supabase/migrations/20260709_initial_schema.sql` and execute it in the **SQL Editor** on the Supabase Dashboard.
+## 3. Database migrations
 
-## 4. Authentication & User Roles
+In the Supabase Dashboard SQL Editor, apply the files in `supabase/migrations/` in order:
 
-1.  **Enable Auth**: Supabase Auth is enabled by default.
-2.  **User Metadata**: The `profiles` table is linked to `auth.users`. When a user signs up, you may need a trigger to automatically create a `profile` entry.
-3.  **Roles**: The `role` column in the `profiles` table uses the following values: `COLLECTOR`, `MANAGER`, `BUYER`.
+1. `20260709_initial_schema.sql`
+2. `20261125_super_admin.sql`
+3. `20261210_role_scoped_read_policies.sql`
 
-## 5. Realtime Configuration
+The repository does not include Supabase CLI project configuration; use the SQL Editor unless you separately configure/link a CLI project.
 
-1.  Go to **Database** $\rightarrow$ **Replication**.
-2.  Enable **Realtime** for the following tables:
-    - `inventory_logs`
-    - `bids`
+The read-policy migration has a disposable PostgreSQL integration fixture. Run it against a fresh, empty PostgreSQL 15 database (not a Supabase or production database):
 
-## 6. Storage (Optional)
+```sh
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/role_scoped_read_policies.integration.sql
+```
 
-If images are required for marketplace listings, create a bucket named `marketplace-images`.
+## 4. Authentication and roles
+
+Configure the Supabase Auth providers and email delivery. Manager and collector creation sends invitations through Supabase Auth, so configure the allowed redirect URL to include the frontend origin.
+
+The `profiles` table references `auth.users`; the migrations do not define an automatic profile-creation trigger. Profiles for invited accounts are created by the backend. Supported roles are `COLLECTOR`, `MANAGER`, `BUYER`, and `SUPER_ADMIN`.
+
+To bootstrap the first super administrator, promote a trusted existing profile in the SQL Editor after both migrations have run. Replace the email below:
+
+```sql
+UPDATE public.profiles
+SET role = 'SUPER_ADMIN', facility_id = NULL
+WHERE email = 'admin@example.com';
+```
+
+Only super administrators can create facilities, invite managers, or assign existing manager accounts. Managers can invite collectors to their assigned facility.
+
+## 5. Realtime and storage
+
+The frontend does not currently subscribe to Supabase Realtime. Replication for `inventory_logs` or `bids` is not required for the current UI; configure it only as part of future realtime work.
+
+The current application does not require a Storage bucket. Add one if listing image upload is implemented.
